@@ -1,6 +1,8 @@
 ﻿# One4All4One - vue RFE Retrofist Nostalgia : cree ou modifie le fichier de reglages <systeme>.xml d'un decor.
 # Mesure la zone transparente du PNG et donne acces a tous les reglages de la vue.
 # Les lignes que l'outil ne connait pas ne sont jamais touchees ; l'ancienne version est sauvegardee.
+param([string]$Langue, [string]$Decor)
+$script:CheminOutil = $PSCommandPath
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -117,46 +119,50 @@ namespace CalageSalon {
 
 $script:Inv = [Globalization.CultureInfo]::InvariantCulture
 $script:SeuilEcart = 5.0   # au-dela de cet ecart (px), l'ecran est considere de biais
-$script:Fr = ((Get-UICulture).TwoLetterISOLanguageName -eq 'fr')
+$script:Langues = [ordered]@{ fr = 'Français'; en = 'English'; es = 'Español'; pt = 'Português' }
+$script:Langue = $(if ($Langue -and $script:Langues.Contains($Langue)) { $Langue } else { (Get-UICulture).TwoLetterISOLanguageName })
+if (-not $script:Langues.Contains($script:Langue)) { $script:Langue = 'en' }
 $script:AttrMode = @{ thumb = 'ifSubset="boxorthumb:thumb"'; boxart = 'ifSubset="boxorthumb:boxart"' }
 $script:OrdreSupport = @('boxart', 'thumb')   # l'ordre des lignes d'une option : la valeur par defaut du theme en dernier
 $script:FichiersDefaut = @('_default', '_default16', 'arcade', 'computers', 'extension', 'pinball', 'port', 'portable', 'auto-collection', 'custom-collection', 'retrobat')
 
-function T([string]$fr, [string]$en) { if ($script:Fr) { $fr } else { $en } }
+function T([string]$fr, [string]$en, [string]$es, [string]$pt) {
+    switch ($script:Langue) { 'fr' { $fr } 'es' { if ($es) { $es } else { $en } } 'pt' { if ($pt) { $pt } else { $en } } default { $en } }
+}
 function N4([double]$v) { $v.ToString('0.0000', $script:Inv) }
 
 # ---------------------------------------------------------------- reglages connus de la vue
 $script:Def = @(
-    @{ P = 0; Cle = 'salon_video_pos';        Type = 'nn';   Fr = 'Vidéo : centre (x y)';                     En = 'Video: centre (x y)' }
-    @{ P = 0; Cle = 'salon_video_taille';     Type = 'nn';   Fr = 'Vidéo : largeur hauteur';                  En = 'Video: width height' }
-    @{ P = 0; Cle = 'salon_video_etiree';     Type = 'bool'; Fr = 'Vidéo étirée pour remplir l''écran';       En = 'Video stretched to fill the screen' }
-    @{ P = 0; Cle = 'salon_capture_pos';      Type = 'nn';   Fr = 'Capture ailleurs : centre';                En = 'Screenshot elsewhere: centre' }
-    @{ P = 0; Cle = 'salon_capture_taille';   Type = 'nn';   Fr = 'Capture ailleurs : largeur hauteur';       En = 'Screenshot elsewhere: width height' }
-    @{ P = 0; Cle = 'salon_ecran2';           Type = 'bool'; Fr = '2e écran (consoles reliées)';              En = '2nd screen (linked consoles)' }
-    @{ P = 0; Cle = 'salon_video2_pos';       Type = 'nn';   Fr = '2e écran : centre';                        En = '2nd screen: centre' }
-    @{ P = 0; Cle = 'salon_video2_taille';    Type = 'nn';   Fr = '2e écran : largeur hauteur';               En = '2nd screen: width height' }
-    @{ P = 1; Cle = 'salon_coin_hg';          Type = 'nn';   Fr = 'Coin haut gauche (px)';                    En = 'Top-left corner (px)';     Forme = 2 }
-    @{ P = 1; Cle = 'salon_coin_hd';          Type = 'nn';   Fr = 'Coin haut droit (px)';                     En = 'Top-right corner (px)';    Forme = 2 }
-    @{ P = 1; Cle = 'salon_coin_bd';          Type = 'nn';   Fr = 'Coin bas droit (px)';                      En = 'Bottom-right corner (px)'; Forme = 2 }
-    @{ P = 1; Cle = 'salon_coin_bg';          Type = 'nn';   Fr = 'Coin bas gauche (px)';                     En = 'Bottom-left corner (px)';  Forme = 2 }
-    @{ P = 1; Cle = 'salon_coins_proportions'; Type = 'n';   Fr = 'Proportions (0 remplit, 1 gardées)';       En = 'Proportions (0 fill, 1 keep)'; Forme = 2 }
-    @{ P = 1; Cle = 'salon_persp_angle_x';    Type = 'n';    Fr = 'Angle autour de l''axe vertical (°)';      En = 'Angle around vertical axis (°)';   Forme = 1 }
-    @{ P = 1; Cle = 'salon_persp_angle_y';    Type = 'n';    Fr = 'Angle autour de l''axe horizontal (°)';    En = 'Angle around horizontal axis (°)'; Forme = 1 }
-    @{ P = 1; Cle = 'salon_persp_profondeur'; Type = 'n';    Fr = 'Profondeur (1 = normale)';                 En = 'Depth (1 = default)';      Forme = 1 }
-    @{ P = 2; Cle = 'salon_disque_tourne';    Type = 'bool'; Fr = 'Le disque tourne';                         En = 'The disc spins';           PasDefaut = $true }
-    @{ P = 2; Cle = 'salon_support_mixte';    Type = 'bool'; Fr = 'Disques et cartouches mélangés';           En = 'Mixed discs and cartridges'; PasDefaut = $true }
-    @{ P = 2; Cle = 'salon_disque_depart';    Type = 'n';    Fr = 'x de départ, caché derrière la boîte';     En = 'Start x, hidden behind the box' }
-    @{ P = 2; Cle = 'salon_disque_x';         Type = 'dn';   Fr = 'x une fois sorti';                         En = 'x once out' }
-    @{ P = 2; Cle = 'salon_disque_y';         Type = 'dn';   Fr = 'Hauteur du centre';                        En = 'Centre height' }
-    @{ P = 2; Cle = 'salon_disque_taille';    Type = 'dnn';  Fr = 'Taille (largeur hauteur)';                 En = 'Size (width height)' }
-    @{ P = 2; Cle = 'salon_support_umd';      Type = 'bool'; Fr = 'UMD : seul le disque tourne';              En = 'UMD: only the disc spins' }
-    @{ P = 2; Cle = 'salon_umd_cx';           Type = 'n';    Fr = 'UMD : centre horizontal';                  En = 'UMD: horizontal centre' }
-    @{ P = 2; Cle = 'salon_umd_cy';           Type = 'n';    Fr = 'UMD : centre vertical';                    En = 'UMD: vertical centre' }
-    @{ P = 2; Cle = 'salon_umd_rayon';        Type = 'n';    Fr = 'UMD : rayon qui tourne';                   En = 'UMD: spinning radius' }
-    @{ P = 2; Cle = 'salon_umd_rayon_centre'; Type = 'n';    Fr = 'UMD : rayon du centre fixe';               En = 'UMD: fixed centre radius' }
-    @{ P = 3; Cle = 'salon_couleur';          Type = 'coul'; Fr = 'Couleur multipliée';                       En = 'Multiplied colour' }
-    @{ P = 3; Cle = 'salon_saturation';       Type = 'n';    Fr = 'Saturation (1 normale, 0 noir et blanc)';  En = 'Saturation (1 normal, 0 black and white)' }
-    @{ P = 3; Cle = 'salon_calque';           Type = 'img';  Fr = 'Calque posé sur l''écran';                 En = 'Overlay on the screen' }
+    @{ P = 0; Cle = 'salon_video_pos';        Type = 'nn';   Fr = 'Vidéo : centre (x y)';                     En = 'Video: centre (x y)'; Es = 'Vídeo: centro (x y)'; Pt = 'Vídeo: centro (x y)' }
+    @{ P = 0; Cle = 'salon_video_taille';     Type = 'nn';   Fr = 'Vidéo : largeur hauteur';                  En = 'Video: width height'; Es = 'Vídeo: ancho alto'; Pt = 'Vídeo: largura altura' }
+    @{ P = 0; Cle = 'salon_video_etiree';     Type = 'bool'; Fr = 'Vidéo étirée pour remplir l''écran';       En = 'Video stretched to fill the screen'; Es = 'Vídeo estirado para llenar la pantalla'; Pt = 'Vídeo esticado para preencher o ecrã' }
+    @{ P = 0; Cle = 'salon_capture_pos';      Type = 'nn';   Fr = 'Capture ailleurs : centre';                En = 'Screenshot elsewhere: centre'; Es = 'Captura en otro lugar: centro'; Pt = 'Captura noutro local: centro' }
+    @{ P = 0; Cle = 'salon_capture_taille';   Type = 'nn';   Fr = 'Capture ailleurs : largeur hauteur';       En = 'Screenshot elsewhere: width height'; Es = 'Captura en otro lugar: ancho alto'; Pt = 'Captura noutro local: largura altura' }
+    @{ P = 0; Cle = 'salon_ecran2';           Type = 'bool'; Fr = '2e écran (consoles reliées)';              En = '2nd screen (linked consoles)'; Es = '2.ª pantalla (consolas conectadas)'; Pt = '2.º ecrã (consolas ligadas)' }
+    @{ P = 0; Cle = 'salon_video2_pos';       Type = 'nn';   Fr = '2e écran : centre';                        En = '2nd screen: centre'; Es = '2.ª pantalla: centro'; Pt = '2.º ecrã: centro' }
+    @{ P = 0; Cle = 'salon_video2_taille';    Type = 'nn';   Fr = '2e écran : largeur hauteur';               En = '2nd screen: width height'; Es = '2.ª pantalla: ancho alto'; Pt = '2.º ecrã: largura altura' }
+    @{ P = 1; Cle = 'salon_coin_hg';          Type = 'nn';   Fr = 'Coin haut gauche (px)';                    En = 'Top-left corner (px)'; Es = 'Esquina superior izquierda (px)'; Pt = 'Canto superior esquerdo (px)';     Forme = 2 }
+    @{ P = 1; Cle = 'salon_coin_hd';          Type = 'nn';   Fr = 'Coin haut droit (px)';                     En = 'Top-right corner (px)'; Es = 'Esquina superior derecha (px)'; Pt = 'Canto superior direito (px)';    Forme = 2 }
+    @{ P = 1; Cle = 'salon_coin_bd';          Type = 'nn';   Fr = 'Coin bas droit (px)';                      En = 'Bottom-right corner (px)'; Es = 'Esquina inferior derecha (px)'; Pt = 'Canto inferior direito (px)'; Forme = 2 }
+    @{ P = 1; Cle = 'salon_coin_bg';          Type = 'nn';   Fr = 'Coin bas gauche (px)';                     En = 'Bottom-left corner (px)'; Es = 'Esquina inferior izquierda (px)'; Pt = 'Canto inferior esquerdo (px)';  Forme = 2 }
+    @{ P = 1; Cle = 'salon_coins_proportions'; Type = 'n';   Fr = 'Proportions (0 remplit, 1 gardées)';       En = 'Proportions (0 fill, 1 keep)'; Es = 'Proporciones (0 rellena, 1 conserva)'; Pt = 'Proporções (0 preenche, 1 mantém)'; Forme = 2 }
+    @{ P = 1; Cle = 'salon_persp_angle_x';    Type = 'n';    Fr = 'Angle autour de l''axe vertical (°)';      En = 'Angle around vertical axis (°)'; Es = 'Ángulo alrededor del eje vertical (°)'; Pt = 'Ângulo em torno do eixo vertical (°)';   Forme = 1 }
+    @{ P = 1; Cle = 'salon_persp_angle_y';    Type = 'n';    Fr = 'Angle autour de l''axe horizontal (°)';    En = 'Angle around horizontal axis (°)'; Es = 'Ángulo alrededor del eje horizontal (°)'; Pt = 'Ângulo em torno do eixo horizontal (°)'; Forme = 1 }
+    @{ P = 1; Cle = 'salon_persp_profondeur'; Type = 'n';    Fr = 'Profondeur (1 = normale)';                 En = 'Depth (1 = default)'; Es = 'Profundidad (1 = normal)'; Pt = 'Profundidade (1 = normal)';      Forme = 1 }
+    @{ P = 2; Cle = 'salon_disque_tourne';    Type = 'bool'; Fr = 'Le disque tourne';                         En = 'The disc spins'; Es = 'El disco gira'; Pt = 'O disco gira';           PasDefaut = $true }
+    @{ P = 2; Cle = 'salon_support_mixte';    Type = 'bool'; Fr = 'Disques et cartouches mélangés';           En = 'Mixed discs and cartridges'; Es = 'Discos y cartuchos mezclados'; Pt = 'Discos e cartuchos misturados'; PasDefaut = $true }
+    @{ P = 2; Cle = 'salon_disque_depart';    Type = 'n';    Fr = 'x de départ, caché derrière la boîte';     En = 'Start x, hidden behind the box'; Es = 'x inicial, oculto tras la caja'; Pt = 'x inicial, escondido atrás da caixa' }
+    @{ P = 2; Cle = 'salon_disque_x';         Type = 'dn';   Fr = 'x une fois sorti';                         En = 'x once out'; Es = 'x una vez fuera'; Pt = 'x depois de sair' }
+    @{ P = 2; Cle = 'salon_disque_y';         Type = 'dn';   Fr = 'Hauteur du centre';                        En = 'Centre height'; Es = 'Altura del centro'; Pt = 'Altura do centro' }
+    @{ P = 2; Cle = 'salon_disque_taille';    Type = 'dnn';  Fr = 'Taille (largeur hauteur)';                 En = 'Size (width height)'; Es = 'Tamaño (ancho alto)'; Pt = 'Tamanho (largura altura)' }
+    @{ P = 2; Cle = 'salon_support_umd';      Type = 'bool'; Fr = 'UMD : seul le disque tourne';              En = 'UMD: only the disc spins'; Es = 'UMD: solo gira el disco'; Pt = 'UMD: só o disco gira' }
+    @{ P = 2; Cle = 'salon_umd_cx';           Type = 'n';    Fr = 'UMD : centre horizontal';                  En = 'UMD: horizontal centre'; Es = 'UMD: centro horizontal'; Pt = 'UMD: centro horizontal' }
+    @{ P = 2; Cle = 'salon_umd_cy';           Type = 'n';    Fr = 'UMD : centre vertical';                    En = 'UMD: vertical centre'; Es = 'UMD: centro vertical'; Pt = 'UMD: centro vertical' }
+    @{ P = 2; Cle = 'salon_umd_rayon';        Type = 'n';    Fr = 'UMD : rayon qui tourne';                   En = 'UMD: spinning radius'; Es = 'UMD: radio que gira'; Pt = 'UMD: raio que gira' }
+    @{ P = 2; Cle = 'salon_umd_rayon_centre'; Type = 'n';    Fr = 'UMD : rayon du centre fixe';               En = 'UMD: fixed centre radius'; Es = 'UMD: radio del centro fijo'; Pt = 'UMD: raio do centro fixo' }
+    @{ P = 3; Cle = 'salon_couleur';          Type = 'coul'; Fr = 'Couleur multipliée';                       En = 'Multiplied colour'; Es = 'Color multiplicado'; Pt = 'Cor multiplicada' }
+    @{ P = 3; Cle = 'salon_saturation';       Type = 'n';    Fr = 'Saturation (1 normale, 0 noir et blanc)';  En = 'Saturation (1 normal, 0 black and white)'; Es = 'Saturación (1 normal, 0 blanco y negro)'; Pt = 'Saturação (1 normal, 0 preto e branco)' }
+    @{ P = 3; Cle = 'salon_calque';           Type = 'img';  Fr = 'Calque posé sur l''écran';                 En = 'Overlay on the screen'; Es = 'Capa sobre la pantalla'; Pt = 'Camada sobre o ecrã' }
 )
 
 # ---------------------------------------------------------------- mesure
@@ -198,7 +204,7 @@ function Merge-SalonXml([string]$texte, $souhait, $geres) {
     }
     $nl = $(if ($texte.Contains("`r`n")) { "`r`n" } else { "`n" })
     $f = @([regex]::Matches($texte, '(?m)^[ \t]*</variables>'))
-    if ($f.Count -ne 1) { throw (T 'Bloc <variables> introuvable : fichier à corriger à la main.' 'No <variables> block: edit this file by hand.') }
+    if ($f.Count -ne 1) { throw (T 'Bloc <variables> introuvable : fichier à corriger à la main.' 'No <variables> block: edit this file by hand.' 'No hay bloque <variables>: corrige este archivo a mano.' 'Sem bloco <variables>: corrija este ficheiro à mão.') }
     $lignes = @(Get-LignesXml $texte)
     $connus = @($script:AttrMode.Values) + ''
     $bloques = @($lignes | Where-Object { $connus -notcontains $_.Attr } | ForEach-Object { $_.Cle } | Sort-Object -Unique)
@@ -206,7 +212,7 @@ function Merge-SalonXml([string]$texte, $souhait, $geres) {
     foreach ($l in $lignes) {
         if ($geres -notcontains $l.Cle -or $bloques -contains $l.Cle) { continue }
         $k = "$($l.Cle)|$($l.Attr)"
-        if ($vus[$k]) { throw (T "Plusieurs lignes $($l.Cle) : fichier à corriger à la main." "Several $($l.Cle) lines: edit this file by hand.") }
+        if ($vus[$k]) { throw (T "Plusieurs lignes $($l.Cle) : fichier à corriger à la main." "Several $($l.Cle) lines: edit this file by hand." "Varias líneas $($l.Cle): corrige este archivo a mano." "Várias linhas $($l.Cle): corrija este ficheiro à mão.") }
         $vus[$k] = $true
     }
     $ajouts = ''
@@ -266,7 +272,7 @@ function ConvertTo-Valeur($r, [string]$v) {
         'dnn'  { $v -match "^$n $n$" }
         default { $true }
     }
-    if (-not $ok) { throw (T "Valeur invalide pour $($r.Cle) : « $v »" "Invalid value for $($r.Cle): '$v'") }
+    if (-not $ok) { throw (T "Valeur invalide pour $($r.Cle) : « $v »" "Invalid value for $($r.Cle): '$v'" "Valor no válido para $($r.Cle): '$v'" "Valor inválido para $($r.Cle): '$v'") }
     $v
 }
 
@@ -305,7 +311,7 @@ function Get-Souhait {
             }
             'coul' {
                 $v = $r.C1.Text.Trim()
-                if ($v -notmatch '^[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$') { throw (T "Couleur invalide : « $v » (6 ou 8 chiffres hexadécimaux)" "Invalid colour: '$v' (6 or 8 hex digits)") }
+                if ($v -notmatch '^[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$') { throw (T "Couleur invalide : « $v » (6 ou 8 chiffres hexadécimaux)" "Invalid colour: '$v' (6 or 8 hex digits)" "Color no válido: '$v' (6 u 8 dígitos hexadecimales)" "Cor inválida: '$v' (6 ou 8 dígitos hexadecimais)") }
                 Ajout $d.Cle '' $v
             }
             'img' { Ajout $d.Cle '' $r.C1.Text.Trim() }
@@ -378,26 +384,26 @@ function Update-Vue {
     # Messages
     $av = @()
     if ($e.Res) {
-        if ($e.Res.Largeur -ne 1920 -or $e.Res.Hauteur -ne 1080) { $av += (T "Image de $($e.Res.Largeur)x$($e.Res.Hauteur) : le thème attend 1920x1080." "Image is $($e.Res.Largeur)x$($e.Res.Hauteur): the theme expects 1920x1080.") }
-        if ($e.Res.Zones.Count -eq 0) { $av += (T 'Aucune zone transparente exploitable dans le PNG : détoure d''abord l''écran.' 'No usable transparent area in the PNG: cut out the screen first.') }
+        if ($e.Res.Largeur -ne 1920 -or $e.Res.Hauteur -ne 1080) { $av += (T "Image de $($e.Res.Largeur)x$($e.Res.Hauteur) : le thème attend 1920x1080." "Image is $($e.Res.Largeur)x$($e.Res.Hauteur): the theme expects 1920x1080." "Imagen de $($e.Res.Largeur)x$($e.Res.Hauteur): el tema espera 1920x1080." "Imagem de $($e.Res.Largeur)x$($e.Res.Hauteur): o tema espera 1920x1080.") }
+        if ($e.Res.Zones.Count -eq 0) { $av += (T 'Aucune zone transparente exploitable dans le PNG : détoure d''abord l''écran.' 'No usable transparent area in the PNG: cut out the screen first.' 'Ninguna zona transparente utilizable en el PNG: recorta primero la pantalla.' 'Nenhuma zona transparente utilizável no PNG: recorte primeiro o ecrã.') }
         elseif ($u.Zone.SelectedIndex -ge 0) {
             $z = $e.Res.Zones[$u.Zone.SelectedIndex]
-            $det = $(if (Test-EcranDeBiais $z) { T 'Mesure : écran de biais' 'Measure: angled screen' } else { T 'Mesure : rectangle de face' 'Measure: front-facing rectangle' })
+            $det = $(if (Test-EcranDeBiais $z) { T 'Mesure : écran de biais' 'Measure: angled screen' 'Medida: pantalla en ángulo' 'Medida: ecrã em ângulo' } else { T 'Mesure : rectangle de face' 'Measure: front-facing rectangle' 'Medida: rectángulo de frente' 'Medida: retângulo de frente' })
             $av += "$det ($($z.Ecart.ToString('0.0', $script:Inv)) px)"
-            if ($z.Residu -gt 3 -or $z.Remplissage -lt 0.75) { $av += (T 'Forme irrégulière : contrôle le contour vert.' 'Irregular shape: check the green outline.') }
-            if ($e.Res.Zones.Count -gt 1 -and $u.Zone2.SelectedIndex -le 0) { $av += (T "$($e.Res.Zones.Count) zones transparentes : vérifie l''écran choisi." "$($e.Res.Zones.Count) transparent areas: check the selected screen.") }
+            if ($z.Residu -gt 3 -or $z.Remplissage -lt 0.75) { $av += (T 'Forme irrégulière : contrôle le contour vert.' 'Irregular shape: check the green outline.' 'Forma irregular: comprueba el contorno verde.' 'Forma irregular: verifique o contorno verde.') }
+            if ($e.Res.Zones.Count -gt 1 -and $u.Zone2.SelectedIndex -le 0) { $av += (T "$($e.Res.Zones.Count) zones transparentes : vérifie l''écran choisi." "$($e.Res.Zones.Count) transparent areas: check the selected screen." "$($e.Res.Zones.Count) zonas transparentes: comprueba la pantalla elegida." "$($e.Res.Zones.Count) zonas transparentes: verifique o ecrã escolhido.") }
         }
-    } else { $av += (T 'Pas de décor PNG : réglages seuls.' 'No background PNG: settings only.') }
-    if ($script:FichiersDefaut -contains ([IO.Path]::GetFileNameWithoutExtension($e.Xml))) { $av += (T 'Fichier par défaut : rotation et support mixte non modifiables ici, ils remplaceraient le réglage de chaque système.' 'Default file: rotation and mixed media cannot be changed here, they would override each system.') }
+    } else { $av += (T 'Pas de décor PNG : réglages seuls.' 'No background PNG: settings only.' 'Sin decorado PNG: solo ajustes.' 'Sem cenário PNG: apenas definições.') }
+    if ($script:FichiersDefaut -contains ([IO.Path]::GetFileNameWithoutExtension($e.Xml))) { $av += (T 'Fichier par défaut : rotation et support mixte non modifiables ici, ils remplaceraient le réglage de chaque système.' 'Default file: rotation and mixed media cannot be changed here, they would override each system.' 'Archivo por defecto: la rotación y los soportes mezclados no se cambian aquí, sustituirían el ajuste de cada sistema.' 'Ficheiro predefinido: a rotação e os suportes misturados não se alteram aqui, substituiriam a definição de cada sistema.') }
     try {
         $x = Get-Souhait
         $res = Merge-SalonXml $e.Avant $x.Souhait $x.Geres
         $e.Neuf = $res.Texte
-        if ($res.Bloques.Count -gt 0) { $av += (T "Ligne conditionnelle conservée telle quelle : $($res.Bloques -join ', ')" "Conditional line left as is: $($res.Bloques -join ', ')") }
+        if ($res.Bloques.Count -gt 0) { $av += (T "Ligne conditionnelle conservée telle quelle : $($res.Bloques -join ', ')" "Conditional line left as is: $($res.Bloques -join ', ')" "Línea condicional conservada tal cual: $($res.Bloques -join ', ')" "Linha condicional mantida tal como está: $($res.Bloques -join ', ')") }
         $identique = ($null -ne $e.Avant -and $e.Neuf -ceq $e.Avant)
         $u.Plan.Text = ($e.Neuf -replace "`r?`n", "`r`n")
         $u.Ecrire.Enabled = -not $identique
-        if ($identique) { $av += (T 'Aucun changement à écrire.' 'Nothing to write.') }
+        if ($identique) { $av += (T 'Aucun changement à écrire.' 'Nothing to write.' 'Nada que escribir.' 'Nada para gravar.') }
     } catch {
         $e.Neuf = $null; $u.Plan.Text = $_.Exception.Message; $u.Ecrire.Enabled = $false
     }
@@ -447,7 +453,7 @@ function Open-Decor([string]$chemin) {
     $e.AvaitPerspective = ($persp.Count -gt 0)
     $u.Forme.SelectedIndex = $(if ($persp.Count -and $persp[0].Valeur -in '1', '2') { [int]$persp[0].Valeur } else { 0 })
     $u.Zone.Items.Clear(); $u.Zone2.Items.Clear()
-    [void]$u.Zone2.Items.Add((T 'Aucun' 'None')); $u.Zone2.SelectedIndex = 0
+    [void]$u.Zone2.Items.Add((T 'Aucun' 'None' 'Ninguna' 'Nenhuma')); $u.Zone2.SelectedIndex = 0
     $avecZones = ($res -and $res.Zones.Count -gt 0)
     $u.Mesurer.Enabled = $avecZones; $u.Zone.Enabled = $avecZones; $u.Zone2.Enabled = $avecZones
     if ($avecZones) {
@@ -473,46 +479,49 @@ function Open-Decor([string]$chemin) {
 
 function New-Interface {
     $f = New-Object Windows.Forms.Form
-    $f.Text = T 'Réglages du décor - vue Retrofist Nostalgia' 'Background settings - Retrofist Nostalgia view'
+    $f.Text = T 'Réglages du décor - vue Retrofist Nostalgia' 'Background settings - Retrofist Nostalgia view' 'Ajustes del decorado - vista Retrofist Nostalgia' 'Definições do cenário - vista Retrofist Nostalgia'
     $f.ClientSize = New-Object Drawing.Size(1240, 700); $f.FormBorderStyle = 'FixedSingle'; $f.MaximizeBox = $false; $f.StartPosition = 'CenterScreen'
     function Ctrl($parent, $type, $x, $y, $w, $h, $texte) {
         $c = New-Object "Windows.Forms.$type"; $c.Left = $x; $c.Top = $y; $c.Width = $w; $c.Height = $h
         if ($null -ne $texte) { $c.Text = $texte }; $parent.Controls.Add($c); $c
     }
     $U = @{}
-    $U.Choisir = Ctrl $f Button 12 12 200 30 (T 'Ouvrir un décor (PNG ou XML)...' 'Open a background (PNG or XML)...')
-    $U.Nouveau = Ctrl $f Button 220 12 200 30 (T 'Nouveau XML sans décor...' 'New XML without background...')
-    $U.Chemin = Ctrl $f Label 430 19 800 20 (T 'Le PNG doit avoir son écran transparent.' 'The PNG must have a transparent screen.')
+    $U.Choisir = Ctrl $f Button 12 12 200 30 (T 'Ouvrir un décor (PNG ou XML)...' 'Open a background (PNG or XML)...' 'Abrir un decorado (PNG o XML)...' 'Abrir um cenário (PNG ou XML)...')
+    $U.Nouveau = Ctrl $f Button 220 12 200 30 (T 'Nouveau XML sans décor...' 'New XML without background...' 'Nuevo XML sin decorado...' 'Novo XML sem cenário...')
+    $U.Chemin = Ctrl $f Label 430 19 670 20 (T 'Le PNG doit avoir son écran transparent.' 'The PNG must have a transparent screen.' 'El PNG debe tener la pantalla transparente.' 'O PNG deve ter o ecrã transparente.')
+    $U.Langue = Ctrl $f ComboBox 1108 15 120 24 $null; $U.Langue.DropDownStyle = 'DropDownList'
+    foreach ($k in $script:Langues.Keys) { [void]$U.Langue.Items.Add($script:Langues[$k]) }
+    $U.Langue.SelectedIndex = @($script:Langues.Keys).IndexOf($script:Langue)
     $U.Image = Ctrl $f PictureBox 12 52 720 405 $null
     $U.Image.SizeMode = 'Zoom'; $U.Image.BackColor = [Drawing.Color]::FromArgb(32, 32, 32); $U.Image.BorderStyle = 'FixedSingle'
     $U.Plan = Ctrl $f TextBox 12 465 720 223 $null
     $U.Plan.Multiline = $true; $U.Plan.ReadOnly = $true; $U.Plan.ScrollBars = 'Vertical'; $U.Plan.Font = New-Object Drawing.Font('Consolas', 9)
     $Tab = Ctrl $f TabControl 745 52 483 510 $null
     $pages = @()
-    foreach ($n in (T 'Écran' 'Screen'), 'Perspective', (T 'Support' 'Media'), 'Image') { $p = New-Object Windows.Forms.TabPage; $p.Text = $n; $Tab.TabPages.Add($p); $pages += $p }
+    foreach ($n in (T 'Écran' 'Screen' 'Pantalla' 'Ecrã'), (T 'Perspective' 'Perspective' 'Perspectiva' 'Perspectiva'), (T 'Support' 'Media' 'Soporte' 'Suporte'), (T 'Image' 'Image' 'Imagen' 'Imagem')) { $p = New-Object Windows.Forms.TabPage; $p.Text = $n; $Tab.TabPages.Add($p); $pages += $p }
     $p0 = $pages[0]
-    [void](Ctrl $p0 Label 8 10 120 18 (T 'Écran principal' 'Main screen'))
+    [void](Ctrl $p0 Label 8 10 120 18 (T 'Écran principal' 'Main screen' 'Pantalla principal' 'Ecrã principal'))
     $U.Zone = Ctrl $p0 ComboBox 130 7 335 24 $null; $U.Zone.DropDownStyle = 'DropDownList'
-    [void](Ctrl $p0 Label 8 40 120 18 (T '2e zone' '2nd area'))
+    [void](Ctrl $p0 Label 8 40 120 18 (T '2e zone' '2nd area' '2.ª zona' '2.ª zona'))
     $U.Zone2 = Ctrl $p0 ComboBox 130 37 335 24 $null; $U.Zone2.DropDownStyle = 'DropDownList'
-    [void](Ctrl $p0 Label 8 72 120 18 (T 'Marge (px)' 'Margin (px)'))
+    [void](Ctrl $p0 Label 8 72 120 18 (T 'Marge (px)' 'Margin (px)' 'Margen (px)' 'Margem (px)'))
     $U.Marge = Ctrl $p0 NumericUpDown 130 69 60 24 $null; $U.Marge.Minimum = 0; $U.Marge.Maximum = 10; $U.Marge.Value = 2
-    $U.Mesurer = Ctrl $p0 Button 205 67 260 26 (T 'Mesurer depuis le PNG' 'Measure from the PNG')
+    $U.Mesurer = Ctrl $p0 Button 205 67 260 26 (T 'Mesurer depuis le PNG' 'Measure from the PNG' 'Medir desde el PNG' 'Medir a partir do PNG')
     $p1 = $pages[1]
-    [void](Ctrl $p1 Label 8 10 120 18 (T 'Forme de l''écran' 'Screen shape'))
+    [void](Ctrl $p1 Label 8 10 120 18 (T 'Forme de l''écran' 'Screen shape' 'Forma de la pantalla' 'Forma do ecrã'))
     $U.Forme = Ctrl $p1 ComboBox 130 7 335 24 $null; $U.Forme.DropDownStyle = 'DropDownList'
-    [void]$U.Forme.Items.Add((T 'Rectangle, de face' 'Rectangle, front view')); [void]$U.Forme.Items.Add((T 'Par angles' 'By angles')); [void]$U.Forme.Items.Add((T 'Par les 4 coins' 'By the 4 corners'))
+    [void]$U.Forme.Items.Add((T 'Rectangle, de face' 'Rectangle, front view' 'Rectángulo, de frente' 'Retângulo, de frente')); [void]$U.Forme.Items.Add((T 'Par angles' 'By angles' 'Por ángulos' 'Por ângulos')); [void]$U.Forme.Items.Add((T 'Par les 4 coins' 'By the 4 corners' 'Por las 4 esquinas' 'Pelos 4 cantos'))
     $U.Forme.SelectedIndex = 0
-    [void](Ctrl $pages[2] Label 262 6 96 16 (T 'Boîte 2D' '2D box')); [void](Ctrl $pages[2] Label 362 6 96 16 (T 'Boîte 3D' '3D box'))
+    [void](Ctrl $pages[2] Label 262 6 96 16 (T 'Boîte 2D' '2D box' 'Caja 2D' 'Caixa 2D')); [void](Ctrl $pages[2] Label 362 6 96 16 (T 'Boîte 3D' '3D box' 'Caja 3D' 'Caixa 3D'))
     $y = @(104, 44, 26, 12)
     $script:Lignes = @{}
     foreach ($d in $script:Def) {
         $pg = $pages[$d.P]; $yy = $y[$d.P]; $y[$d.P] += 30
         if ($d.P -eq 1 -and -not $d.Done -and $d.Cle -eq 'salon_persp_angle_x') { $yy += 14; $y[1] += 14 }
         $r = @{ Cle = $d.Cle; Type = $d.Type; C2 = $null; Btn = $null }
-        $r.Case = Ctrl $pg CheckBox 8 $yy 250 22 (T $d.Fr $d.En)
+        $r.Case = Ctrl $pg CheckBox 8 $yy 250 22 (T $d.Fr $d.En $d.Es $d.Pt)
         switch ($d.Type) {
-            'bool' { $r.C1 = Ctrl $pg ComboBox 262 $yy 196 24 $null; $r.C1.DropDownStyle = 'DropDownList'; [void]$r.C1.Items.Add((T 'Oui' 'Yes')); [void]$r.C1.Items.Add((T 'Non' 'No')); $r.C1.SelectedIndex = 0 }
+            'bool' { $r.C1 = Ctrl $pg ComboBox 262 $yy 196 24 $null; $r.C1.DropDownStyle = 'DropDownList'; [void]$r.C1.Items.Add((T 'Oui' 'Yes' 'Sí' 'Sim')); [void]$r.C1.Items.Add((T 'Non' 'No' 'No' 'Não')); $r.C1.SelectedIndex = 0 }
             { $_ -in 'dn', 'dnn' } { $r.C1 = Ctrl $pg TextBox 262 $yy 96 22 ''; $r.C2 = Ctrl $pg TextBox 362 $yy 96 22 '' }
             { $_ -in 'coul', 'img' } { $r.C1 = Ctrl $pg TextBox 262 $yy 150 22 ''; $r.Btn = Ctrl $pg Button 416 ($yy - 1) 42 24 '...' }
             default { $r.C1 = Ctrl $pg TextBox 262 $yy 196 22 '' }
@@ -523,7 +532,7 @@ function New-Interface {
         if ($r.C2) { $r.C2.Add_TextChanged({ Update-Vue }) }
     }
     $U.Info = Ctrl $f Label 745 568 483 78 ''
-    $U.Ecrire = Ctrl $f Button 745 650 483 38 (T 'Écrire le fichier XML' 'Write the XML file'); $U.Ecrire.Enabled = $false
+    $U.Ecrire = Ctrl $f Button 745 650 483 38 (T 'Écrire le fichier XML' 'Write the XML file' 'Escribir el archivo XML' 'Gravar o ficheiro XML'); $U.Ecrire.Enabled = $false
     $script:U = $U; $script:Etat = $null; $script:Maj = $false; $script:Form = $f
 
     $script:Lignes['salon_couleur'].Btn.Add_Click({
@@ -535,11 +544,23 @@ function New-Interface {
         $dos = Split-Path -LiteralPath $script:Etat.Xml
         $d = New-Object Windows.Forms.OpenFileDialog; $d.Filter = 'PNG|*.png'; $d.InitialDirectory = $dos
         if ($d.ShowDialog() -eq 'OK') {
-            if ((Split-Path -LiteralPath $d.FileName) -ne $dos) { [void][Windows.Forms.MessageBox]::Show((T 'Le calque doit être dans le même dossier que le décor.' 'The overlay must be in the same folder as the background.')); return }
+            if ((Split-Path -LiteralPath $d.FileName) -ne $dos) { [void][Windows.Forms.MessageBox]::Show((T 'Le calque doit être dans le même dossier que le décor.' 'The overlay must be in the same folder as the background.' 'La capa debe estar en la misma carpeta que el decorado.' 'A camada deve estar na mesma pasta que o cenário.')); return }
             $script:Lignes['salon_calque'].C1.Text = '${path_salon}/' + [IO.Path]::GetFileName($d.FileName)
         }
     })
     $U.Forme.Add_SelectedIndexChanged({ Update-Vue })
+    $U.Langue.Add_SelectionChangeCommitted({
+        $code = @($script:Langues.Keys)[$script:U.Langue.SelectedIndex]
+        if ($code -eq $script:Langue) { return }
+        $arg = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$script:CheminOutil`"", '-Langue', $code)
+        if ($script:Etat -and $script:Etat.Xml) { $arg += @('-Decor', "`"$($script:Etat.Xml)`"") }
+        Start-Process powershell -ArgumentList $arg
+        # fermeture differee : la liste deroulante doit d abord finir de traiter le choix
+        $script:Fermeture = New-Object Windows.Forms.Timer; $script:Fermeture.Interval = 150
+        $script:Fermeture.Add_Tick({ $script:Fermeture.Stop(); $script:Form.Close() })
+        $script:Fermeture.Start()
+    })
+    if ($Decor) { $f.Add_Shown({ try { Open-Decor $Decor } catch { [void][Windows.Forms.MessageBox]::Show($_.Exception.Message) } }) }
     $U.Zone.Add_SelectedIndexChanged({ if (-not $script:Maj) { Invoke-Mesure; Update-Vue } })
     $U.Zone2.Add_SelectedIndexChanged({ if (-not $script:Maj) { Invoke-Mesure; Update-Vue } })
     $U.Marge.Add_ValueChanged({ if ($script:Etat -and $script:Etat.Res) { Invoke-Mesure; Update-Vue } })
@@ -555,13 +576,13 @@ function New-Interface {
     $U.Ecrire.Add_Click({
         $e = $script:Etat; if (-not $e -or -not $e.Neuf) { return }
         $existe = Test-Path -LiteralPath $e.Xml
-        $msg = $(if ($existe) { T "Mettre à jour $($e.Xml) ?`n`nL'ancienne version va dans _sauvegardes_calage." "Update $($e.Xml)?`n`nThe previous version goes to _sauvegardes_calage." } else { T "Créer $($e.Xml) ?" "Create $($e.Xml)?" })
+        $msg = $(if ($existe) { T "Mettre à jour $($e.Xml) ?`n`nL'ancienne version va dans _sauvegardes_calage." "Update $($e.Xml)?`n`nThe previous version goes to _sauvegardes_calage." "¿Actualizar $($e.Xml)?`n`nLa versión anterior va a _sauvegardes_calage." "Atualizar $($e.Xml)?`n`nA versão anterior vai para _sauvegardes_calage." } else { T "Créer $($e.Xml) ?" "Create $($e.Xml)?" "¿Crear $($e.Xml)?" "Criar $($e.Xml)?" })
         if ([Windows.Forms.MessageBox]::Show($msg, $script:Form.Text, 'YesNo', 'Question') -ne 'Yes') { return }
         try {
             Write-SalonXml $e.Xml $e.Neuf
             $e.Avant = Read-Texte $e.Xml
             Update-Vue
-            $script:U.Info.Text = T "Fichier écrit. Recharge le thème pour voir le résultat." "File written. Reload the theme to see the result."
+            $script:U.Info.Text = T "Fichier écrit. Recharge le thème pour voir le résultat." "File written. Reload the theme to see the result." "Archivo escrito. Recarga el tema para ver el resultado." "Ficheiro gravado. Recarregue o tema para ver o resultado."
         } catch { [void][Windows.Forms.MessageBox]::Show($_.Exception.Message) }
     })
     return $f
